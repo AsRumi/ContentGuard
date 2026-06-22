@@ -1,0 +1,54 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg
+*.egg-info/
+dist/
+build/
+*.whl
+
+# Virtual environment
+.venv/
+venv/
+env/
+ENV/
+
+# NudeNet model cache (downloaded on first run, ~90MB)
+.nudenet/
+
+# ContentGuard scan cache database
+.contentguard/
+
+# MPV DLL (Windows — users install their own)
+libmpv*.dll
+
+# Temporary files from classifier (PIL image temp writes)
+*.tmp
+
+# Logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE
+.vscode/
+.idea/
+*.suo
+*.user
+
+# Claude Code
+.claude/
+
+# Environment / secrets
+.env
+.env.*
+
+# SQLite databases (if placed in project root during dev)
+*.db
+*.sqlite
+*.sqlite3
