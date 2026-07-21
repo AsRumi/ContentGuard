@@ -18,6 +18,9 @@ ENV/
 # NudeNet model cache (downloaded on first run, ~90MB)
 .nudenet/
 
+# High-accuracy detector model (user-downloaded, ~50MB — see README)
+models/*.onnx
+
 # ContentGuard scan cache database
 .contentguard/
 

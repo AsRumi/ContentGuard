@@ -187,6 +187,25 @@ class MainWindow:
             command=self._on_clear_cache
         ).pack(side='left', padx=4)
 
+        btn_row3 = tk.Frame(self._frame_ready, bg='#1e1e2e')
+        btn_row3.pack(pady=(2, 6))
+
+        self._export_btn = tk.Button(
+            btn_row3, text="Export Timestamps (.txt)",
+            font=('Helvetica', 9), bg='#45475a', fg='#cdd6f4',
+            activebackground='#585b70', relief='flat', padx=10, pady=4,
+            command=self._on_export
+        )
+        self._export_btn.pack(side='left', padx=4)
+
+        self._import_btn = tk.Button(
+            btn_row3, text="Import Timestamps (.txt)",
+            font=('Helvetica', 9), bg='#45475a', fg='#cdd6f4',
+            activebackground='#585b70', relief='flat', padx=10, pady=4,
+            command=self._on_import
+        )
+        self._import_btn.pack(side='left', padx=4)
+
     # ── State transitions ──
 
     def set_state(self, state: UIState, **kwargs):
@@ -356,6 +375,7 @@ class MainWindow:
 
         self._is_playing = True
         self._play_btn.config(state='disabled')
+        self._import_btn.config(state='disabled')
         self._autoskip_chk.configure(state='normal')
         self._root.after(1000, self._update_ready_markers)
 
@@ -371,6 +391,7 @@ class MainWindow:
             self._controller.quit()
             self._controller = None
         self._play_btn.config(state='normal')
+        self._import_btn.config(state='normal')
         self._autoskip_chk.configure(state='disabled')
         self._update_ready_markers()
 
@@ -384,6 +405,84 @@ class MainWindow:
         if self._file_hash:
             self._cache.delete(self._file_hash)
             messagebox.showinfo("Cache Cleared", "Cache entry removed. Next open will re-scan.")
+
+    # ── Export / import timestamps ──
+
+    def _on_export(self):
+        if self._timeline is None:
+            return
+        base = os.path.splitext(os.path.basename(self._file_path or 'timestamps'))[0]
+        path = filedialog.asksaveasfilename(
+            title="Export Timestamps",
+            defaultextension=".txt",
+            initialfile=f"{base}.markers.txt",
+            filetypes=[("Text files", "*.txt"), ("All files", "*.*")]
+        )
+        if not path:
+            return
+        try:
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write(self._timeline.to_txt(source_name=os.path.basename(self._file_path or '')))
+        except Exception as e:
+            messagebox.showerror("Export Failed", f"Could not write file:\n{e}")
+            return
+        count = len(self._timeline.get_markers())
+        messagebox.showinfo(
+            "Export Complete",
+            f"Exported {count} marker{'s' if count != 1 else ''} to:\n{path}\n\n"
+            "Edit the file, then use Import to load your changes."
+        )
+
+    def _on_import(self):
+        # The timeline is frozen during playback; require it stopped first.
+        if self._is_playing:
+            messagebox.showinfo(
+                "Playback in Progress",
+                "Close the video / stop playback before importing timestamps."
+            )
+            return
+
+        path = filedialog.askopenfilename(
+            title="Import Timestamps",
+            filetypes=[("Text files", "*.txt"), ("All files", "*.*")]
+        )
+        if not path:
+            return
+        try:
+            with open(path, encoding='utf-8') as f:
+                text = f.read()
+        except Exception as e:
+            messagebox.showerror("Import Failed", f"Could not read file:\n{e}")
+            return
+
+        from scanner.timeline import TimelineStore
+        store, errors = TimelineStore.from_txt(text)
+        count = len(store)
+
+        if count == 0:
+            detail = "\n".join(errors[:10]) if errors else "The file contained no marker lines."
+            messagebox.showerror("Import Failed", f"No valid markers found.\n\n{detail}")
+            return
+
+        self._timeline = store
+        # Persist the curated list so playback and future opens use it.
+        try:
+            if self._file_hash:
+                self._cache.save(self._file_hash, self._timeline)
+        except Exception as e:
+            print(f"[WARNING] Failed to save imported timeline to cache: {e}")
+
+        self._from_cache = False
+        self._cache_lbl.config(text="(Imported from file)")
+        self._update_ready_markers()
+
+        msg = f"Imported {count} marker{'s' if count != 1 else ''}."
+        if errors:
+            msg += (f"\n\nSkipped {len(errors)} invalid line"
+                    f"{'s' if len(errors) != 1 else ''}:\n" + "\n".join(errors[:8]))
+            if len(errors) > 8:
+                msg += f"\n… and {len(errors) - 8} more."
+        messagebox.showinfo("Import Complete", msg)
 
     # ── Helpers ──
 

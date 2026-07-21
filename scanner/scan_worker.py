@@ -1,4 +1,5 @@
 import threading
+import time
 
 from .frame_extractor import FrameExtractor
 from .classifier import ContentClassifier
@@ -51,7 +52,7 @@ class ScanWorker:
         try:
             extractor = FrameExtractor(self._file_path)
             print(f"[SCANNER] FrameExtractor opened: {self._file_path}")
-            classifier = ContentClassifier()
+            classifier = ContentClassifier(self._config)
             print("[SCANNER] Classifier ready.")
             D = extractor.get_duration()
             print(f"[SCANNER] Duration = {D:.1f}s")
@@ -104,7 +105,8 @@ class ScanWorker:
                         self._progress = min(ts / D, 1.0)
                         continue
 
-                print(f"[SCANNER] {ts:.1f}s / {D:.1f}s — score {score:.2f}")
+                # print(f"[SCANNER] {ts:.1f}s / {D:.1f}s — score {score:.2f}")
+                print(f"[SCANNER] {time.strftime('%H:%M:%S', time.gmtime(ts))} / {time.strftime('%H:%M:%S', time.gmtime(D))} — score {score:.2f}")
                 self._scan_head = ts
                 self._progress = min(ts / D, 1.0)
                 ts += sweep_interval

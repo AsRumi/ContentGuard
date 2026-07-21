@@ -3,10 +3,25 @@ from PIL import Image
 
 
 class FrameExtractor:
+    # Longest-side cap for frames handed to the detector. The NudeNet detector
+    # pads to a square and downsamples to its own input resolution (320 or 640),
+    # so we only need to preserve detail comfortably above that. Downscaling
+    # *while preserving aspect ratio* keeps CPU/IO reasonable without the
+    # distortion that a forced square resize would introduce.
+    MAX_DIM = 1280
+
     def __init__(self, file_path: str):
         self._file_path = file_path
         self._container = av.open(file_path)
         self._video_stream = self._container.streams.video[0]
+
+    def _downscale(self, img: Image.Image) -> Image.Image:
+        w, h = img.size
+        longest = max(w, h)
+        if longest <= self.MAX_DIM:
+            return img
+        scale = self.MAX_DIM / longest
+        return img.resize((max(1, int(w * scale)), max(1, int(h * scale))))
 
     def get_frame(self, timestamp: float) -> Image.Image | None:
         try:
@@ -18,8 +33,10 @@ class FrameExtractor:
             packets_tried = 0
             for packet in self._container.demux(self._video_stream):
                 for frame in packet.decode():
-                    img = frame.to_image()
-                    return img.resize((224, 224))
+                    # Return the frame at (near) native resolution, aspect
+                    # ratio preserved. The detector does its own resize; feeding
+                    # it a squashed 224x224 thumbnail was destroying accuracy.
+                    return self._downscale(frame.to_image())
                 packets_tried += 1
                 if packets_tried >= 50:
                     break
